@@ -1,36 +1,24 @@
 
-from models.session import Session, Day
+from models.enums import Day
+from models.session import Session
 from models.teacher import Teacher
 from models.room import Room
-from models.room import RoomType
 from models.timetable import Timetable, Placement
 
 from problem.constraints import ConstraintChecker
 
 
 class DomainGenerator:
-    """
-    Generates possible placements (domain values) for sessions.
-
-    Each candidate contains:
-    - Day
-    - Start time
-    - End time
-    - Room
-    - Teacher
-
-    Invalid candidates are removed using ConstraintChecker.
-    """
-
+    
     UNIVERSITY_START = 8 * 60 + 30
     UNIVERSITY_END = 17 * 60 + 30
     SLOT_DURATION = 60
 
     def __init__(
         self,
-        sessions: dict[str, Session],
-        teachers: dict[str, Teacher],
-        rooms: dict[str, Room],
+        sessions: dict[int, Session],
+        teachers: dict[int, Teacher],
+        rooms: dict[int, Room],
         constraint_checker: ConstraintChecker
     ):
         self.sessions = sessions
@@ -38,22 +26,9 @@ class DomainGenerator:
         self.rooms = rooms
         self.constraint_checker = constraint_checker
 
-    # --------------------------------------------------------
-    # Generate all possible start times
-    # --------------------------------------------------------
-
+    
     def get_start_times(self, duration: int) -> list[int]:
-        """
-        Generates hourly start times that allow the
-        complete session to finish before 17:30.
-
-        For 2-hour sessions:
-        08:30 ... 15:30
-
-        For 3-hour sessions:
-        08:30 ... 14:30
-        """
-
+    
         if duration not in (120, 180):
             raise ValueError("Session duration must be 120 or 180.")
 

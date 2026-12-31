@@ -1,77 +1,102 @@
 
 from dataclasses import dataclass, field
-from enum import Enum
 
-from models.session import Day
-
-
-class TeacherType(Enum):
-    PROFESSOR = "professor"
-    ENGINEER = "engineer"
+from models.enums import TeacherType, Day
 
 
 @dataclass(frozen=True)
-class AvailabilityWindow:
-    """
-    Represents a time interval on a specific day.
-
-    Time values are minutes from midnight.
-    Example:
-        08:30 = 510
-        12:30 = 750
-    """
-
+class AvailableTime:
+    
     day: Day
-    start_time: int
-    end_time: int
+
+    start_time_hours: int
+    start_time_minute: int
+
+    end_time_hours: int
+    end_time_minute: int
 
     def __post_init__(self):
-        if not (0 <= self.start_time < self.end_time <= 1440):
-            raise ValueError("Invalid availability time interval.")
+        if not isinstance(self.day, Day):
+            raise ValueError("Invalid day.")
+
+        if not (8 <= self.start_time_hours <= 17):
+            raise ValueError("Start time hour must be between 8 and 17.")
+
+        if not (8 <= self.end_time_hours <= 17):
+            raise ValueError("End time hour must be between 8 and 17.")
+
+        if self.start_time_minute not in (0, 30):
+            raise ValueError("Start time minute must be 0 or 30.")
+
+        if self.end_time_minute not in (0, 30):
+            raise ValueError("End time minute must be 0 or 30.")
+
+        if self.start_time_minute != self.end_time_minute:
+            raise ValueError(
+                "Start and end minutes must be equal."
+            )
+        if self.start_time_hours >= self.end_time_hours:
+            raise ValueError(
+                "Start time must be before end time."
+            )
+
+        duration = self.end_time_hours - self.start_time_hours
+
+        if duration not in (2, 3):
+            raise ValueError(
+                "Availability duration must be 2 or 3 hours."
+            )
+
+    @property
+    def start_time(self) -> int:
+        return self.start_time_hours * 60 + self.start_time_minute
+
+    @property
+    def end_time(self) -> int:
+        return self.end_time_hours * 60 + self.end_time_minute
 
     def contains(self, start: int, end: int) -> bool:
-        """
-        Returns True if the complete session interval
-        fits inside this availability window.
-        """
-
+    
         return (
             self.start_time <= start
             and end <= self.end_time
         )
 
     def overlaps(self, start: int, end: int) -> bool:
-        """
-        Checks whether two time intervals overlap.
-        """
-
+    
         return start < self.end_time and self.start_time < end
 
 
 @dataclass
 class Teacher:
-    """
-    Represents a professor or an engineer.
-
-    Mandatory availability is a hard constraint.
-    Preferred availability is a soft constraint.
-    """
-
-    id: str
+    
+    id: int
     name: str
     teacher_type: TeacherType
+    always_available: bool = False
 
-    # None means no mandatory restriction was specified.
-    mandatory_availability: list[AvailabilityWindow] | None = None
+    mandatory_availability: list[AvailableTime] = field(default_factory=list)
 
-    # Preferred periods are used by the cost function.
-    preferred_availability: list[AvailabilityWindow] = field(
-        default_factory=list
-    )
+    preferred_availability: list[AvailableTime] = field(default_factory=list)
 
     def __post_init__(self):
-        if not self.id or not self.name:
-            raise ValueError("Teacher ID and name are required.")
+        if type(self.id) is not int or self.id <= 0:
+            raise ValueError("Teacher ID must be a positive integer.")
+
+        if not self.name:
+            raise ValueError("Teacher name is required.")
+
+        if not isinstance(self.teacher_type, TeacherType):
+            raise ValueError("Invalid teacher type.")
+        
+        if self.teacher_type not in (TeacherType.PROFESSOR, TeacherType.ENGINEER):
+            raise ValueError("Teacher type must be either 'professor' or 'engineer'.")
+        
+        if self.always_available is not bool or self.always_available is None:
+            raise ValueError("always_available must be a boolean value.")
+        
+        if self.always_available and (self.mandatory_availability):
+            raise ValueError("If always_available is True, mandatory and preferred availability must be empty.")
 
     def is_mandatorily_available(
         self,
@@ -79,20 +104,15 @@ class Teacher:
         start: int,
         end: int
     ) -> bool:
-        """
-        Checks mandatory availability.
-
-        If no mandatory windows are specified,
-        the teacher is considered available by default.
-        """
-
-        if self.mandatory_availability is None:
+        
+        if self.always_available:
             return True
 
-        return any(
-            window.day == day and window.contains(start, end)
-            for window in self.mandatory_availability
-        )
+        for time in self.mandatory_availability:
+            if time.day == day and time.contains(start, end):
+                return True
+
+        return False
 
     def prefers_time(
         self,
@@ -100,12 +120,9 @@ class Teacher:
         start: int,
         end: int
     ) -> bool:
-        """
-        Checks whether the session fits inside
-        at least one preferred availability window.
-        """
-
-        return any(
-            window.day == day and window.contains(start, end)
-            for window in self.preferred_availability
-        )
+        
+        for time in self.preferred_availability:
+            if time.day == day and time.contains(start, end):
+                return True
+        
+        return False

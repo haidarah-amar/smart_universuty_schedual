@@ -1,89 +1,81 @@
 
 from dataclasses import dataclass, field
-from enum import Enum
 
+from models.enums import RoomType, SessionType , AcademicYear, Major
 
-
-class Day(Enum):
-    SUNDAY = "Sunday"
-    MONDAY = "Monday"
-    TUESDAY = "Tuesday"
-    WEDNESDAY = "Wednesday"
-    THURSDAY = "Thursday"
-
-
-class SessionType(Enum):
-    THEORY = "theory"
-    PRACTICAL = "practical"
-
-class RoomType(Enum):
-    LECTURE_HALL = "lecture_hall"
-    LAB = "lab"
 
 @dataclass
 class PracticalGroup:
-    """
-    Represents a practical group belonging to a student batch.
-    """
-
-    id: str
+    
+    id: int
     name: str
-    batch_id: str
+
+    academic_year: AcademicYear
+    major: Major
 
     def __post_init__(self):
-        if not self.id or not self.name or not self.batch_id:
-            raise ValueError(
-                "Practical group ID, name and batch ID are required."
-            )
+        if type(self.id) is not int or self.id == 0:
+            raise ValueError("Practical group ID must be a positive integer.")
+
+        if not self.name:
+            raise ValueError("Practical group name is required.")
+
+        if not isinstance(self.academic_year, AcademicYear):
+            raise ValueError("Invalid academic year.")
+
+        if not isinstance(self.major, Major):
+            raise ValueError("Invalid major.")
 
 
 @dataclass
 class Session:
-    """
-    Represents one individual session that must be scheduled.
-
-    A theoretical session is attended by all practical groups
-    belonging to its batch.
-
-    A practical session is attended by its assigned group only.
-    """
-
-    id: str
-    course_id: str
+    
+    id: int
+    course_id: int
 
     session_type: SessionType
 
     required_room_type: RoomType
 
-    # Duration in minutes: 120 or 180.
     duration: int
 
-    # IDs of practical groups attending this session.
-    # Theory: all groups of the batch.
-    # Practical: one group.
-    student_group_ids: set[str] = field(default_factory=set)
+    student_group_ids: set[int] = field(default_factory=set)
 
-    # IDs of teachers who can teach this session.
-    # One ID means a fixed teacher.
-    # Multiple IDs mean a choice is possible.
-    eligible_teacher_ids: list[str] = field(default_factory=list)
+    eligible_teacher_ids: list[int] = field(default_factory=list)
 
     def __post_init__(self):
-        if not self.id or not self.course_id:
-            raise ValueError("Session ID and course ID are required.")
+        if type(self.id) is not int or self.id == 0:
+            raise ValueError("Session ID must be a positive integer.")
 
-        if self.duration not in (120, 180):
-            raise ValueError("Session duration must be 120 or 180 minutes.")
+        if type(self.course_id) is not int or self.course_id == 0:
+            raise ValueError("Course ID must be a positive integer.")
+        
+        if not isinstance(self.session_type, SessionType):
+            raise ValueError("Invalid session type.")
+
+        if not isinstance(self.required_room_type, RoomType):
+            raise ValueError("Invalid room type.")
+
+        if self.duration not in (2, 3):
+            raise ValueError("Session duration must be 2 or 3 hours.")
 
         if not self.student_group_ids:
             raise ValueError(
                 "A session must have at least one attending student group."
             )
 
+        for group_id in self.student_group_ids:
+            if type(group_id) is not int or group_id == 0:
+                raise ValueError("Student group IDs must be positive integers.")
+
         if not self.eligible_teacher_ids:
             raise ValueError(
                 "At least one eligible teacher must be specified."
             )
+
+        for teacher_id in self.eligible_teacher_ids :
+            if type(teacher_id) is not int or teacher_id == 0:
+                raise ValueError("Teacher IDs must be positive integers.")
 
         if len(self.eligible_teacher_ids) != len(
             set(self.eligible_teacher_ids)
@@ -100,7 +92,8 @@ class Session:
             if self.required_room_type != RoomType.LAB:
                 raise ValueError(
                     "Practical sessions require a laboratory."
-                )        
+                )
+
     @property
     def is_theoretical(self) -> bool:
         return self.session_type == SessionType.THEORY

@@ -1,66 +1,80 @@
 
 from dataclasses import dataclass, field
 
-from models.session import Day
+from models.enums import Day
 
 
 @dataclass(frozen=True)
 class Placement:
-    """
-    Represents one assignment of a session to:
-    - A day
-    - A start and end time
-    - A room
-    - A teacher
-    """
-
-    session_id: str
+    
+    session_id: int
     day: Day
 
-    start_time: int
-    end_time: int
+    start_time_hours: int
+    start_time_minute: int
+    end_time_hours: int
+    end_time_minute: int
 
-    room_id: str
-    teacher_id: str
+    room_id: int
+    teacher_id: int
 
     def __post_init__(self):
-        if not self.session_id or not self.room_id or not self.teacher_id:
+        if (
+            type(self.session_id) is not int or self.session_id <= 0
+            or type(self.room_id) is not int or self.room_id <= 0
+            or type(self.teacher_id) is not int or self.teacher_id <= 0
+        ):
             raise ValueError(
-                "Session, room and teacher IDs are required."
+                "Session, room and teacher IDs must be positive integers."
             )
 
-        if not (0 <= self.start_time < self.end_time <= 1440):
+        if not isinstance(self.day, Day):
+            raise ValueError("Invalid day.")
+
+        if type(self.start_time_hours) is not int or type(self.end_time_hours) is not int:
+            raise ValueError("Time hours must be integers.")
+
+        if type(self.start_time_minute) is not int or type(self.end_time_minute) is not int:
+            raise ValueError("Time minutes must be integers.") 
+        
+        if not (8 <= self.start_time_hours < self.end_time_hours <= 17 ):
             raise ValueError("Invalid placement time interval.")
 
+        if self.start_time_minute not in (0, 30):
+            raise ValueError("Start time minute must be 0 or 30.")
+
+        if self.end_time_minute not in (0, 30):
+            raise ValueError("End time minute must be 0 or 30.")
+        
+        if self.start_time_minute != self.end_time_minute:
+            raise ValueError(
+                "Start and end minutes must be equal."
+            )
+         
+        if self.duration not in (2, 3):
+            raise ValueError("Placement duration must be 2 or 3 hours.")
+    
     @property
     def duration(self) -> int:
-        return self.end_time - self.start_time
+        return self.end_time_hours - self.start_time_hours
 
     def overlaps_with(self, other: "Placement") -> bool:
-        """
-        Checks whether two placements overlap in time
-        on the same day.
-        """
-
+        if self.session_id == other.session_id:
+            return False
+        
         if self.day != other.day:
             return False
 
         return (
-            self.start_time < other.end_time
-            and other.start_time < self.end_time
+            self.start_time_hours < other.end_time_hours
+            and other.start_time_hours < self.end_time_hours
         )
 
 
 @dataclass
 class Timetable:
-    """
-    Represents a complete or partially constructed timetable.
-
-    The dictionary uses session IDs as keys to guarantee
-    that each session has at most one placement.
-    """
-
-    placements: dict[str, Placement] = field(default_factory=dict)
+    
+    placements: dict[int, Placement] = field(default_factory=dict)
 
     def add_placement(self, placement: Placement) -> None:
         if placement.session_id in self.placements:
@@ -70,26 +84,20 @@ class Timetable:
 
         self.placements[placement.session_id] = placement
 
-    def remove_placement(self, session_id: str) -> None:
+    def remove_placement(self, session_id: int) -> None:
         self.placements.pop(session_id, None)
 
-    def get_placement(self, session_id: str) -> Placement | None:
+    def get_placement(self, session_id: int) -> Placement | None:
         return self.placements.get(session_id)
 
-    def is_scheduled(self, session_id: str) -> bool:
+    def is_scheduled(self, session_id: int) -> bool:
         return session_id in self.placements
 
-    def is_complete(self, required_session_ids: set[str]) -> bool:
+    def is_complete(self, required_session_ids: set[int]) -> bool:
         return set(self.placements.keys()) == required_session_ids
 
     def copy(self) -> "Timetable":
-        """
-        Returns an independent timetable object.
-
-        Useful when search algorithms need to preserve
-        previous states.
-        """
-
+    
         return Timetable(placements=self.placements.copy())
 
     def __len__(self) -> int:

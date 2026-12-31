@@ -1,20 +1,15 @@
 
 from dataclasses import dataclass, field
+from models.enums import Day, SessionType
 
-from models.session import Session, SessionType, Day
+from models.session import Session
 from models.teacher import Teacher
 from models.timetable import Timetable, Placement
 
 
 @dataclass
 class CostWeights:
-    """
-    Weights of soft constraints.
-
-    Larger weights mean that the corresponding
-    undesirable situation is more expensive.
-    """
-
+    
     teacher_preference_violation: float = 10.0
 
     late_session: float = 2.0
@@ -32,15 +27,9 @@ class CostWeights:
 
 @dataclass
 class CostFunction:
-    """
-    Calculates soft-constraint costs for timetable schedules.
-
-    Hard constraints are NOT handled here.
-    Invalid placements must be rejected before cost calculation.
-    """
-
-    sessions: dict[str, Session]
-    teachers: dict[str, Teacher]
+    
+    sessions: dict[int, Session]
+    teachers: dict[int, Teacher]
     weights: CostWeights = field(default_factory=CostWeights)
 
     LATE_START = 15 * 60 + 30
@@ -53,10 +42,6 @@ class CostFunction:
         Day.THURSDAY: 4
     }
 
-    # --------------------------------------------------------
-    # Helpers
-    # --------------------------------------------------------
-
     def _get_session(self, placement: Placement) -> Session:
         return self.sessions[placement.session_id]
 
@@ -65,22 +50,17 @@ class CostFunction:
             self.DAYS_ORDER[day1] - self.DAYS_ORDER[day2]
         )
 
-    def _teacher_placements(
-        self,
-        timetable: Timetable,
-        teacher_id: str
-    ) -> list[Placement]:
+    def _teacher_placements(self, timetable: Timetable, teacher_id: int ) -> list[Placement]:
 
-        return [
-            p for p in timetable.placements.values()
-            if p.teacher_id == teacher_id
-        ]
+        result = []
 
-    def _student_group_placements(
-        self,
-        timetable: Timetable,
-        group_id: str
-    ) -> list[Placement]:
+        for placement in timetable.placements.values():
+            if placement.teacher_id == teacher_id:
+                result.append(placement)
+        
+        return result
+
+    def _student_group_placements(self, timetable: Timetable, group_id: int ) -> list[Placement]:
 
         result = []
 
@@ -92,25 +72,9 @@ class CostFunction:
 
         return result
 
-    # --------------------------------------------------------
-    # Transition cost
-    # --------------------------------------------------------
-
-    def calculate_transition_cost(
-        self,
-        placement: Placement,
-        timetable: Timetable
-    ) -> float:
-        """
-        Calculates the non-negative incremental cost
-        of adding one placement to the current timetable.
-
-        This function is intended for UCS.
-
-        The supplied timetable must not already contain
-        the proposed placement.
-        """
-
+    
+    def calculate_transition_cost(self, placement: Placement, timetable: Timetable ) -> float:
+        
         session = self._get_session(placement)
 
         cost = 0.0
@@ -129,10 +93,7 @@ class CostFunction:
             cost += self.weights.teacher_preference_violation
 
         # 2. Late session
-        late_minutes = max(
-            0,
-            placement.end_time - self.LATE_START
-        )
+        late_minutes = max(0, placement.end_time - self.LATE_START )
 
         cost += (
             late_minutes / 60
@@ -144,11 +105,13 @@ class CostFunction:
             placement.teacher_id
         )
 
-        teacher_already_works_this_day = any(
-            p.day == placement.day
-            for p in existing_teacher_placements
-        )
-
+        teacher_already_works_this_day = False
+        
+        for existing in existing_teacher_placements:
+            if existing.day == placement.day:
+                teacher_already_works_this_day = True
+                break
+        
         if not teacher_already_works_this_day:
             cost += self.weights.additional_teacher_day
 
@@ -160,10 +123,12 @@ class CostFunction:
                 group_id
             )
 
-            group_already_works_this_day = any(
-                p.day == placement.day
-                for p in existing_group_placements
-            )
+            group_already_works_this_day = False
+
+            for existing in existing_group_placements:
+                if existing.day == placement.day:
+                    group_already_works_this_day = True
+                    break
 
             if not group_already_works_this_day:
                 cost += self.weights.additional_student_day
@@ -199,10 +164,11 @@ class CostFunction:
                 cost += self.weights.teacher_room_change
 
         # 7. Daily load balancing
-        current_daily_load = sum(
-            1 for p in timetable.placements.values()
-            if p.day == placement.day
-        )
+        current_daily_load = 0
+        
+        for existing in timetable.placements.values():
+            if existing.day ==placement.day:
+                current_daily_load += 1
 
         # Incremental squared-load penalty.
         cost += (
@@ -212,29 +178,15 @@ class CostFunction:
 
         return max(0.0, cost)
 
-    # --------------------------------------------------------
-    # Final timetable cost
-    # --------------------------------------------------------
-
     
-    def calculate_total_cost(
-        self,
-        timetable: Timetable
-    ) -> float:
-        """
-        Calculates the total timetable cost using
-        the same incremental cost model used by UCS.
-
-        The result equals the sum of transition costs
-        when all placements are added exactly once.
-        """
-
+    def calculate_total_cost(self, timetable: Timetable ) -> float:
+       
         cost = 0.0
         partial_timetable = Timetable()
 
         placements = sorted(
             timetable.placements.values(),
-            key=lambda p: p.session_id
+            key=lambda placement: placement.session_id
         )
 
         for placement in placements:

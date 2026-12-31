@@ -1,41 +1,21 @@
 
-from models.session import Session, Day, SessionType , RoomType
+from models.enums import  Day, SessionType , RoomType
+from models.session import Session
 from models.teacher import Teacher
 from models.room import Room
 from models.timetable import Timetable, Placement
 
 
 class ConstraintChecker:
-    """
-    Checks the six hard constraints of the timetable problem.
-
-    A placement is accepted only if it satisfies all hard constraints.
-    """
-
-    def __init__(
-        self,
-        sessions: dict[str, Session],
-        teachers: dict[str, Teacher],
-        rooms: dict[str, Room]
-    ):
+    
+    def __init__(self, sessions: dict[int, Session], teachers: dict[int, Teacher], rooms: dict[int, Room] ):
         self.sessions = sessions
         self.teachers = teachers
         self.rooms = rooms
 
-    # --------------------------------------------------------
-    # General validation
-    # --------------------------------------------------------
-
-    def is_valid(
-        self,
-        placement: Placement,
-        timetable: Timetable
-    ) -> bool:
-        """
-        Checks whether a proposed placement is valid
-        with respect to all hard constraints.
-        """
-
+    
+    def is_valid(self, placement: Placement, timetable: Timetable ) -> bool:
+        
         session = self.sessions.get(placement.session_id)
 
         if session is None:
@@ -63,23 +43,9 @@ class ConstraintChecker:
             and self.check_room_availability(placement, room)
         )
 
-    # --------------------------------------------------------
-    # HC01: Student conflict
-    # --------------------------------------------------------
-
-    def check_student_conflict(
-        self,
-        placement: Placement,
-        session: Session,
-        timetable: Timetable
-    ) -> bool:
-        """
-        Two sessions cannot overlap if they share students.
-
-        The intersection of student_group_ids identifies
-        whether the sessions have students in common.
-        """
-
+    
+    def check_student_conflict(self, placement: Placement, session: Session, timetable: Timetable ) -> bool:
+    
         for existing in timetable.placements.values():
 
             if not placement.overlaps_with(existing):
@@ -100,19 +66,9 @@ class ConstraintChecker:
 
         return True
 
-    # --------------------------------------------------------
-    # HC02: Teacher conflict
-    # --------------------------------------------------------
-
-    def check_teacher_conflict(
-        self,
-        placement: Placement,
-        timetable: Timetable
-    ) -> bool:
-        """
-        A teacher cannot teach two overlapping sessions.
-        """
-
+    
+    def check_teacher_conflict(self, placement: Placement, timetable: Timetable ) -> bool:
+    
         for existing in timetable.placements.values():
 
             if (
@@ -123,19 +79,9 @@ class ConstraintChecker:
 
         return True
 
-    # --------------------------------------------------------
-    # HC03: Room conflict
-    # --------------------------------------------------------
 
-    def check_room_conflict(
-        self,
-        placement: Placement,
-        timetable: Timetable
-    ) -> bool:
-        """
-        A room cannot host two overlapping sessions.
-        """
-
+    def check_room_conflict(self, placement: Placement, timetable: Timetable ) -> bool:
+        
         for existing in timetable.placements.values():
 
             if (
@@ -146,20 +92,9 @@ class ConstraintChecker:
 
         return True
 
-    # --------------------------------------------------------
-    # HC04: Room type
-    # --------------------------------------------------------
-
-    def check_room_type(
-        self,
-        placement: Placement,
-        session: Session
-    ) -> bool:
-        """
-        Theoretical sessions require lecture halls.
-        Practical sessions require laboratories.
-        """
-
+    
+    def check_room_type(self, placement: Placement, session: Session ) -> bool:
+       
         room = self.rooms.get(placement.room_id)
 
         if room is None:
@@ -173,67 +108,27 @@ class ConstraintChecker:
 
         return False
 
-    # --------------------------------------------------------
-    # HC05: Mandatory teacher availability
-    # --------------------------------------------------------
-
-    def check_teacher_availability(
-        self,
-        placement: Placement,
-        teacher: Teacher
-    ) -> bool:
-        """
-        The complete session must fit inside one mandatory
-        availability window.
-
-        If mandatory availability is None, no restriction
-        has been specified.
-        """
-
+    
+    def check_teacher_availability(self, placement: Placement, teacher: Teacher ) -> bool:
+        
         return teacher.is_mandatorily_available(
             placement.day,
             placement.start_time,
             placement.end_time
         )
 
-    # --------------------------------------------------------
-    # HC06: Room availability
-    # --------------------------------------------------------
-
-    def check_room_availability(
-        self,
-        placement: Placement,
-        room: Room
-    ) -> bool:
-        """
-        A room must not be occupied by other university
-        activities during the proposed session.
-        """
-
+    
+    def check_room_availability(self, placement: Placement, room: Room) -> bool:
+       
         return room.is_available(
             placement.day,
             placement.start_time,
             placement.end_time
         )
 
-    # --------------------------------------------------------
-    # Time validation
-    # --------------------------------------------------------
-
-    def check_time_bounds(
-        self,
-        placement: Placement,
-        session: Session
-    ) -> bool:
-        """
-        University working hours:
-        08:30 - 17:30
-
-        Sessions must start on an hourly boundary
-        beginning at 08:30 and have a duration of
-        exactly 2 or 3 consecutive hours.
-        """
-
+    
+    def check_time_bounds(self, placement: Placement, session: Session ) -> bool:
+       
         university_start = 8 * 60 + 30
         university_end = 17 * 60 + 30
 
@@ -246,26 +141,14 @@ class ConstraintChecker:
         if placement.duration != session.duration:
             return False
 
-        # Valid starts: 08:30, 09:30, 10:30, ...
         if (placement.start_time - university_start) % 60 != 0:
-            return False
-
-        if not isinstance(placement.day, Day):
             return False
 
         return True
 
-    # --------------------------------------------------------
-    # Full timetable validation
-    # --------------------------------------------------------
-
+    
     def validate_timetable(self, timetable: Timetable) -> bool:
-        """
-        Validates every placement in the timetable.
-
-        Each placement is checked against all the others.
-        """
-
+       
         temporary_timetable = Timetable()
 
         for placement in timetable.placements.values():
