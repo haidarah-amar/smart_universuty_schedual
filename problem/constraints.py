@@ -113,8 +113,8 @@ class ConstraintChecker:
         
         return teacher.is_mandatorily_available(
             placement.day,
-            placement.start_time,
-            placement.end_time
+            placement.start_time_hours,
+            placement.end_time_hours
         )
 
     
@@ -122,28 +122,25 @@ class ConstraintChecker:
        
         return room.is_available(
             placement.day,
-            placement.start_time,
-            placement.end_time
+            placement.start_time_hours,
+            placement.end_time_hours
         )
 
     
     def check_time_bounds(self, placement: Placement, session: Session ) -> bool:
        
-        university_start = 8 * 60 + 30
-        university_end = 17 * 60 + 30
+        university_start = 8 
+        university_end = 17 
 
-        if placement.start_time < university_start:
+        if placement.start_time_hours < university_start:
             return False
 
-        if placement.end_time > university_end:
+        if placement.end_time_hours > university_end:
             return False
 
         if placement.duration != session.duration:
             return False
-
-        if (placement.start_time - university_start) % 60 != 0:
-            return False
-
+        
         return True
 
     

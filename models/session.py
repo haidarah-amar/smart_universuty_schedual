@@ -14,7 +14,7 @@ class PracticalGroup:
     major: Major
 
     def __post_init__(self):
-        if type(self.id) is not int or self.id == 0:
+        if type(self.id) is not int or self.id <= 0:
             raise ValueError("Practical group ID must be a positive integer.")
 
         if not self.name:
@@ -44,10 +44,10 @@ class Session:
     eligible_teacher_ids: list[int] = field(default_factory=list)
 
     def __post_init__(self):
-        if type(self.id) is not int or self.id == 0:
+        if type(self.id) is not int or self.id <= 0:
             raise ValueError("Session ID must be a positive integer.")
 
-        if type(self.course_id) is not int or self.course_id == 0:
+        if type(self.course_id) is not int or self.course_id <= 0:
             raise ValueError("Course ID must be a positive integer.")
         
         if not isinstance(self.session_type, SessionType):
@@ -65,7 +65,7 @@ class Session:
             )
 
         for group_id in self.student_group_ids:
-            if type(group_id) is not int or group_id == 0:
+            if type(group_id) is not int or group_id <= 0:
                 raise ValueError("Student group IDs must be positive integers.")
 
         if not self.eligible_teacher_ids:
@@ -74,7 +74,7 @@ class Session:
             )
 
         for teacher_id in self.eligible_teacher_ids :
-            if type(teacher_id) is not int or teacher_id == 0:
+            if type(teacher_id) is not int or teacher_id <= 0:
                 raise ValueError("Teacher IDs must be positive integers.")
 
         if len(self.eligible_teacher_ids) != len(
@@ -93,6 +93,11 @@ class Session:
                 raise ValueError(
                     "Practical sessions require a laboratory."
                 )
+        if not isinstance(self.student_group_ids, set):
+            raise ValueError("student_group_ids must be a set.")
+
+        if not isinstance(self.eligible_teacher_ids, list):
+            raise ValueError("eligible_teacher_ids must be a list.")
 
     @property
     def is_theoretical(self) -> bool:

@@ -6,32 +6,16 @@ from models.timetable import Timetable, Placement
 
 @dataclass
 class SearchState:
-    """
-    Represents one state in the search space.
-
-    A state contains:
-    - The current partial timetable.
-    - IDs of sessions that have not been scheduled yet.
-    - The accumulated path cost (used by UCS).
-    """
 
     timetable: Timetable
 
-    remaining_session_ids: set[str]
+    remaining_session_ids: set[int] = field(default_factory=set)
 
     path_cost: float = 0.0
 
     @classmethod
-    def initial_state(cls, session_ids: set[str]) -> "SearchState":
-        """
-        Creates the initial search state.
-
-        Initially:
-        - No sessions are scheduled.
-        - All sessions remain unassigned.
-        - The path cost is zero.
-        """
-
+    def initial_state(cls, session_ids: set[int]) -> "SearchState":
+        
         return cls(
             timetable=Timetable(),
             remaining_session_ids=set(session_ids),
@@ -44,28 +28,15 @@ class SearchState:
 
     @property
     def is_goal(self) -> bool:
-        """
-        A goal state is reached when all sessions are scheduled.
-        """
-
+        
         return len(self.remaining_session_ids) == 0
 
-    def contains_session(self, session_id: str) -> bool:
+    def contains_session(self, session_id: int) -> bool:
+        
         return self.timetable.is_scheduled(session_id)
 
-    def apply_placement(
-        self,
-        placement: Placement,
-        transition_cost: float = 0.0
-    ) -> "SearchState":
-        """
-        Creates a new state by assigning one session.
-
-        The original state remains unchanged.
-        This is useful for DFS and UCS because each search
-        branch gets an independent state.
-        """
-
+    def apply_placement(self, placement: Placement, transition_cost: float = 0.0 ) -> "SearchState":
+        
         if placement.session_id not in self.remaining_session_ids:
             raise ValueError(
                 f"Session {placement.session_id} is not remaining."
@@ -87,27 +58,19 @@ class SearchState:
         )
 
     def signature(self) -> tuple:
-        """
-        Returns a hashable representation of the state.
-
-        Can be used later for detecting duplicate states.
-        """
-
-        assignments = tuple(
-            sorted(
-                (
-                    p.session_id,
-                    p.day.value,
-                    p.start_time,
-                    p.end_time,
-                    p.room_id,
-                    p.teacher_id
-                )
-                for p in self.timetable.placements.values()
-            )
-        )
-
-        return assignments
+        
+        assignments = []
+        for placement in self.timetable.placements.values():
+            assignments.append( (
+                placement.session_id,
+                placement.day.value,
+                placement.start_time_hours,
+                placement.end_time_hours,
+                placement.room_id,
+                placement.teacher_id
+            ) )
+        
+        return tuple(sorted(assignments))
 
     def __str__(self) -> str:
         return (

@@ -1,0 +1,1083 @@
+﻿========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\models\course.py
+========================================
+
+from dataclasses import dataclass
+from enum import Enum
+
+from models.enums import AcademicYear, Major
+
+@dataclass
+class Course:
+
+    id: int
+    name: str
+
+    academic_year: AcademicYear
+    major: Major
+
+    theory_duration: int
+
+    practical_duration: int = 0
+
+    practical_groups_count: int = 0
+
+    def __post_init__(self):
+        if type(self.id) is not int or self.id <= 0:
+            raise ValueError("Course ID must be a positive integer.")
+
+        if not self.name:
+            raise ValueError("Course name is required.")
+
+        if self.theory_duration not in (2, 3):
+            raise ValueError(
+                "Theory duration must be 2 or 3 hours."
+            )
+
+        if self.practical_duration not in (0, 2, 3):
+            raise ValueError(
+                "Practical duration must be 0, 2 or 3 hours."
+            )
+
+        if self.practical_groups_count < 0:
+            raise ValueError(
+                "Practical groups count cannot be negative."
+            )
+
+        if self.practical_duration == 0 and self.practical_groups_count > 0:
+            raise ValueError(
+                "Practical groups cannot exist when practical duration is 0."
+            )
+
+        if self.practical_duration > 0 and self.practical_groups_count == 0:
+            raise ValueError(
+                "Practical groups count must be greater than 0 "
+                "when practical sessions exist."
+            )
+        if not isinstance(self.academic_year, AcademicYear):
+            raise ValueError("Invalid academic year.")
+
+        if not isinstance(self.major, Major):
+            raise ValueError("Invalid major.")
+
+    @property
+    def has_practical_sessions(self) -> bool:
+        return self.practical_duration > 0
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\models\enums.py
+========================================
+
+from enum import Enum
+
+
+class AcademicYear(Enum):
+    FOURTH = 4
+    FIFTH = 5
+
+
+class Major(Enum):
+    AI = "Artificial Intelligence"
+    SOFTWARE = "Software Engineering"
+    NETWORKS = "Computer Networks"
+
+
+class Day(Enum):
+    SUNDAY = "Sunday"
+    MONDAY = "Monday"
+    TUESDAY = "Tuesday"
+    WEDNESDAY = "Wednesday"
+    THURSDAY = "Thursday"
+
+
+class SessionType(Enum):
+    THEORY = "theory"
+    PRACTICAL = "practical"
+
+
+class RoomType(Enum):
+    LECTURE_HALL = "lecture_hall"
+    LAB = "lab"
+
+
+class TeacherType(Enum):
+    PROFESSOR = "professor"
+    ENGINEER = "engineer"
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\models\room.py
+========================================
+
+from dataclasses import dataclass, field
+
+from models.enums import RoomType , Day
+
+from models.teacher import AvailableTime
+    
+@dataclass
+class Room:
+    
+    id: int
+    name: str
+    room_type: RoomType
+
+    unavailable_times: list[AvailableTime] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.name:
+            raise ValueError("Room name is required.")
+        
+        if not isinstance(self.room_type, RoomType):
+            raise ValueError("Invalid room type.")
+
+        if type(self.id) is not int or self.id <= 0:
+            raise ValueError("Room ID must be a positive integer.") 
+        
+        if not isinstance(self.unavailable_times, list):
+            raise ValueError("unavailable_times must be a list of AvailableTime objects.")
+
+        if not all(
+            isinstance(time, AvailableTime)
+            for time in self.unavailable_times
+        ):
+            raise ValueError("All unavailable times must be AvailableTime objects.")
+    
+    def is_available(
+        self,
+        day: Day,
+        start: int,
+        end: int
+    ) -> bool:
+        
+        for time in self.unavailable_times:
+            if time.day == day and time.overlaps(start, end):
+                return False
+        return True
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\models\session.py
+========================================
+
+from dataclasses import dataclass, field
+
+from models.enums import RoomType, SessionType , AcademicYear, Major
+
+
+@dataclass
+class PracticalGroup:
+    
+    id: int
+    name: str
+
+    academic_year: AcademicYear
+    major: Major
+
+    def __post_init__(self):
+        if type(self.id) is not int or self.id <= 0:
+            raise ValueError("Practical group ID must be a positive integer.")
+
+        if not self.name:
+            raise ValueError("Practical group name is required.")
+
+        if not isinstance(self.academic_year, AcademicYear):
+            raise ValueError("Invalid academic year.")
+
+        if not isinstance(self.major, Major):
+            raise ValueError("Invalid major.")
+
+
+@dataclass
+class Session:
+    
+    id: int
+    course_id: int
+
+    session_type: SessionType
+
+    required_room_type: RoomType
+
+    duration: int
+
+    student_group_ids: set[int] = field(default_factory=set)
+
+    eligible_teacher_ids: list[int] = field(default_factory=list)
+
+    def __post_init__(self):
+        if type(self.id) is not int or self.id <= 0:
+            raise ValueError("Session ID must be a positive integer.")
+
+        if type(self.course_id) is not int or self.course_id <= 0:
+            raise ValueError("Course ID must be a positive integer.")
+        
+        if not isinstance(self.session_type, SessionType):
+            raise ValueError("Invalid session type.")
+
+        if not isinstance(self.required_room_type, RoomType):
+            raise ValueError("Invalid room type.")
+
+        if self.duration not in (2, 3):
+            raise ValueError("Session duration must be 2 or 3 hours.")
+
+        if not self.student_group_ids:
+            raise ValueError(
+                "A session must have at least one attending student group."
+            )
+
+        for group_id in self.student_group_ids:
+            if type(group_id) is not int or group_id <= 0:
+                raise ValueError("Student group IDs must be positive integers.")
+
+        if not self.eligible_teacher_ids:
+            raise ValueError(
+                "At least one eligible teacher must be specified."
+            )
+
+        for teacher_id in self.eligible_teacher_ids :
+            if type(teacher_id) is not int or teacher_id <= 0:
+                raise ValueError("Teacher IDs must be positive integers.")
+
+        if len(self.eligible_teacher_ids) != len(
+            set(self.eligible_teacher_ids)
+        ):
+            raise ValueError("Duplicate teacher IDs are not allowed.")
+
+        if self.session_type == SessionType.THEORY:
+            if self.required_room_type != RoomType.LECTURE_HALL:
+                raise ValueError(
+                    "Theoretical sessions require a lecture hall."
+                )
+
+        elif self.session_type == SessionType.PRACTICAL:
+            if self.required_room_type != RoomType.LAB:
+                raise ValueError(
+                    "Practical sessions require a laboratory."
+                )
+        if not isinstance(self.student_group_ids, set):
+            raise ValueError("student_group_ids must be a set.")
+
+        if not isinstance(self.eligible_teacher_ids, list):
+            raise ValueError("eligible_teacher_ids must be a list.")
+
+    @property
+    def is_theoretical(self) -> bool:
+        return self.session_type == SessionType.THEORY
+
+    @property
+    def is_practical(self) -> bool:
+        return self.session_type == SessionType.PRACTICAL
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\models\teacher.py
+========================================
+from dataclasses import dataclass, field
+
+from models.enums import TeacherType, Day
+
+
+@dataclass(frozen=True)
+class AvailableTime:
+
+    day: Day
+
+    start_time_hours: int
+    start_time_minute: int
+
+    end_time_hours: int
+    end_time_minute: int
+
+    def __post_init__(self):
+        if not isinstance(self.day, Day):
+            raise ValueError("Invalid day.")
+
+        if (
+            type(self.start_time_hours) is not int
+            or type(self.end_time_hours) is not int
+        ):
+            raise ValueError("Time hours must be integers.")
+
+        if (
+            type(self.start_time_minute) is not int
+            or type(self.end_time_minute) is not int
+        ):
+            raise ValueError("Time minutes must be integers.")
+
+        if not (8 <= self.start_time_hours <= 17):
+            raise ValueError("Start time hour must be between 8 and 17.")
+
+        if not (8 <= self.end_time_hours <= 17):
+            raise ValueError("End time hour must be between 8 and 17.")
+
+        if self.start_time_minute not in (0, 30):
+            raise ValueError("Start time minute must be 0 or 30.")
+
+        if self.end_time_minute not in (0, 30):
+            raise ValueError("End time minute must be 0 or 30.")
+
+        if self.start_time_minute != self.end_time_minute:
+            raise ValueError("Start and end minutes must be equal.")
+
+        if self.start_time_hours >= self.end_time_hours:
+            raise ValueError("Start time must be before end time.")
+
+        duration = self.end_time_hours - self.start_time_hours
+
+        if duration not in (2, 3):
+            raise ValueError(
+                "Availability duration must be 2 or 3 hours."
+            )
+
+    def contains(self, start: int, end: int) -> bool:
+        return (
+            self.start_time_hours <= start
+            and end <= self.end_time_hours
+        )
+
+    def overlaps(self, start: int, end: int) -> bool:
+        return (
+            start < self.end_time_hours
+            and self.start_time_hours < end
+        )
+
+
+@dataclass
+class Teacher:
+
+    id: int
+    name: str
+    teacher_type: TeacherType
+    always_available: bool = False
+
+    mandatory_availability: list[AvailableTime] = field(default_factory=list)
+    preferred_availability: list[AvailableTime] = field(default_factory=list)
+
+    def __post_init__(self):
+        if type(self.id) is not int or self.id <= 0:
+            raise ValueError("Teacher ID must be a positive integer.")
+
+        if not self.name:
+            raise ValueError("Teacher name is required.")
+
+        if not isinstance(self.teacher_type, TeacherType):
+            raise ValueError("Invalid teacher type.")
+
+        if type(self.always_available) is not bool:
+            raise ValueError("always_available must be a boolean value.")
+
+        if not isinstance(self.mandatory_availability, list):
+            raise ValueError("mandatory_availability must be a list.")
+
+        if not isinstance(self.preferred_availability, list):
+            raise ValueError("preferred_availability must be a list.")
+
+        if not all(
+            isinstance(time, AvailableTime)
+            for time in self.mandatory_availability + self.preferred_availability
+        ):
+            raise ValueError("Availability lists must contain AvailableTime objects.")
+
+        if self.always_available and self.mandatory_availability:
+            raise ValueError(
+                "An always available teacher cannot have mandatory availability restrictions."
+            )
+
+    def is_mandatorily_available(
+        self,
+        day: Day,
+        start: int,
+        end: int
+    ) -> bool:
+
+        if self.always_available:
+            return True
+
+        for time in self.mandatory_availability:
+            if time.day == day and time.contains(start, end):
+                return True
+
+        return False
+
+    def prefers_time(
+        self,
+        day: Day,
+        start: int,
+        end: int
+    ) -> bool:
+
+        for time in self.preferred_availability:
+            if time.day == day and time.contains(start, end):
+                return True
+
+        return False
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\models\timetable.py
+========================================
+
+from dataclasses import dataclass, field
+
+from models.enums import Day
+
+
+@dataclass(frozen=True)
+class Placement:
+    
+    session_id: int
+    day: Day
+
+    start_time_hours: int
+    start_time_minute: int
+    end_time_hours: int
+    end_time_minute: int
+
+    room_id: int
+    teacher_id: int
+
+    def __post_init__(self):
+        if (
+            type(self.session_id) is not int or self.session_id <= 0
+            or type(self.room_id) is not int or self.room_id <= 0
+            or type(self.teacher_id) is not int or self.teacher_id <= 0
+        ):
+            raise ValueError(
+                "Session, room and teacher IDs must be positive integers."
+            )
+
+        if not isinstance(self.day, Day):
+            raise ValueError("Invalid day.")
+
+        if type(self.start_time_hours) is not int or type(self.end_time_hours) is not int:
+            raise ValueError("Time hours must be integers.")
+
+        if type(self.start_time_minute) is not int or type(self.end_time_minute) is not int:
+            raise ValueError("Time minutes must be integers.") 
+        
+        if not (8 <= self.start_time_hours < self.end_time_hours <= 17 ):
+            raise ValueError("Invalid placement time interval.")
+
+        if self.start_time_minute not in (0, 30):
+            raise ValueError("Start time minute must be 0 or 30.")
+
+        if self.end_time_minute not in (0, 30):
+            raise ValueError("End time minute must be 0 or 30.")
+        
+        if self.start_time_minute != self.end_time_minute:
+            raise ValueError(
+                "Start and end minutes must be equal."
+            )
+         
+        if self.duration not in (2, 3):
+            raise ValueError("Placement duration must be 2 or 3 hours.")
+    
+    @property
+    def duration(self) -> int:
+        return self.end_time_hours - self.start_time_hours
+
+    def overlaps_with(self, other: "Placement") -> bool:
+        if self.session_id == other.session_id:
+            return False
+        
+        if self.day != other.day:
+            return False
+
+        return (
+            self.start_time_hours < other.end_time_hours
+            and other.start_time_hours < self.end_time_hours
+        )
+
+
+@dataclass
+class Timetable:
+    
+    placements: dict[int, Placement] = field(default_factory=dict)
+
+    def add_placement(self, placement: Placement) -> None:
+        if placement.session_id in self.placements:
+            raise ValueError(
+                f"Session {placement.session_id} is already scheduled."
+            )
+
+        self.placements[placement.session_id] = placement
+
+    def remove_placement(self, session_id: int) -> None:
+        self.placements.pop(session_id, None)
+
+    def get_placement(self, session_id: int) -> Placement | None:
+        return self.placements.get(session_id)
+
+    def is_scheduled(self, session_id: int) -> bool:
+        return session_id in self.placements
+
+    def is_complete(self, required_session_ids: set[int]) -> bool:
+        return set(self.placements.keys()) == required_session_ids
+
+    def copy(self) -> "Timetable":
+    
+        return Timetable(placements=self.placements.copy())
+
+    def __len__(self) -> int:
+        return len(self.placements)
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\problem\constraints.py
+========================================
+
+from models.enums import  Day, SessionType , RoomType
+from models.session import Session
+from models.teacher import Teacher
+from models.room import Room
+from models.timetable import Timetable, Placement
+
+
+class ConstraintChecker:
+    
+    def __init__(self, sessions: dict[int, Session], teachers: dict[int, Teacher], rooms: dict[int, Room] ):
+        self.sessions = sessions
+        self.teachers = teachers
+        self.rooms = rooms
+
+    
+    def is_valid(self, placement: Placement, timetable: Timetable ) -> bool:
+        
+        session = self.sessions.get(placement.session_id)
+
+        if session is None:
+            return False
+
+        teacher = self.teachers.get(placement.teacher_id)
+        room = self.rooms.get(placement.room_id)
+
+        if teacher is None or room is None:
+            return False
+
+        if timetable.is_scheduled(placement.session_id):
+            return False
+        
+        if placement.teacher_id not in session.eligible_teacher_ids:
+            return False
+
+        return (
+            self.check_time_bounds(placement, session)
+            and self.check_student_conflict(placement, session, timetable)
+            and self.check_teacher_conflict(placement, timetable)
+            and self.check_room_conflict(placement, timetable)
+            and self.check_room_type(placement, session)
+            and self.check_teacher_availability(placement, teacher)
+            and self.check_room_availability(placement, room)
+        )
+
+    
+    def check_student_conflict(self, placement: Placement, session: Session, timetable: Timetable ) -> bool:
+    
+        for existing in timetable.placements.values():
+
+            if not placement.overlaps_with(existing):
+                continue
+
+            existing_session = self.sessions.get(existing.session_id)
+            
+            if existing_session is None:
+                return False
+            
+            shared_groups = (
+                session.student_group_ids
+                & existing_session.student_group_ids
+            )
+
+            if shared_groups:
+                return False
+
+        return True
+
+    
+    def check_teacher_conflict(self, placement: Placement, timetable: Timetable ) -> bool:
+    
+        for existing in timetable.placements.values():
+
+            if (
+                placement.teacher_id == existing.teacher_id
+                and placement.overlaps_with(existing)
+            ):
+                return False
+
+        return True
+
+
+    def check_room_conflict(self, placement: Placement, timetable: Timetable ) -> bool:
+        
+        for existing in timetable.placements.values():
+
+            if (
+                placement.room_id == existing.room_id
+                and placement.overlaps_with(existing)
+            ):
+                return False
+
+        return True
+
+    
+    def check_room_type(self, placement: Placement, session: Session ) -> bool:
+       
+        room = self.rooms.get(placement.room_id)
+
+        if room is None:
+            return False
+
+        if session.session_type == SessionType.THEORY:
+            return room.room_type == RoomType.LECTURE_HALL
+
+        if session.session_type == SessionType.PRACTICAL:
+            return room.room_type == RoomType.LAB
+
+        return False
+
+    
+    def check_teacher_availability(self, placement: Placement, teacher: Teacher ) -> bool:
+        
+        return teacher.is_mandatorily_available(
+            placement.day,
+            placement.start_time_hours,
+            placement.end_time_hours
+        )
+
+    
+    def check_room_availability(self, placement: Placement, room: Room) -> bool:
+       
+        return room.is_available(
+            placement.day,
+            placement.start_time_hours,
+            placement.end_time_hours
+        )
+
+    
+    def check_time_bounds(self, placement: Placement, session: Session ) -> bool:
+       
+        university_start = 8 
+        university_end = 17 
+
+        if placement.start_time_hours < university_start:
+            return False
+
+        if placement.end_time_hours > university_end:
+            return False
+
+        if placement.duration != session.duration:
+            return False
+        
+        return True
+
+    
+    def validate_timetable(self, timetable: Timetable) -> bool:
+       
+        temporary_timetable = Timetable()
+
+        for placement in timetable.placements.values():
+
+            if not self.is_valid(placement, temporary_timetable):
+                return False
+
+            temporary_timetable.add_placement(placement)
+
+        return True
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\problem\cost_function.py
+========================================
+
+from dataclasses import dataclass, field
+from models.enums import Day, SessionType
+
+from models.session import Session
+from models.teacher import Teacher
+from models.timetable import Timetable, Placement
+
+
+@dataclass
+class CostWeights:
+    
+    teacher_preference_violation: float = 10.0
+
+    late_session: float = 2.0
+
+    additional_teacher_day: float = 8.0
+
+    additional_student_day: float = 5.0
+
+    practical_day_distance: float = 2.0
+
+    teacher_room_change: float = 3.0
+
+    daily_imbalance: float = 1.0
+
+
+@dataclass
+class CostFunction:
+    
+    sessions: dict[int, Session]
+    teachers: dict[int, Teacher]
+    weights: CostWeights = field(default_factory=CostWeights)
+
+    LATE_START = 15
+
+    DAYS_ORDER = {
+        Day.SUNDAY: 0,
+        Day.MONDAY: 1,
+        Day.TUESDAY: 2,
+        Day.WEDNESDAY: 3,
+        Day.THURSDAY: 4
+    }
+
+    def _get_session(self, placement: Placement) -> Session:
+        return self.sessions[placement.session_id]
+
+    def _day_distance(self, day1: Day, day2: Day) -> int:
+        return abs(
+            self.DAYS_ORDER[day1] - self.DAYS_ORDER[day2]
+        )
+
+    def _teacher_placements(self, timetable: Timetable, teacher_id: int ) -> list[Placement]:
+
+        result = []
+
+        for placement in timetable.placements.values():
+            if placement.teacher_id == teacher_id:
+                result.append(placement)
+        
+        return result
+
+    def _student_group_placements(self, timetable: Timetable, group_id: int ) -> list[Placement]:
+
+        result = []
+
+        for placement in timetable.placements.values():
+            session = self._get_session(placement)
+
+            if group_id in session.student_group_ids:
+                result.append(placement)
+
+        return result
+
+    
+    def calculate_transition_cost(self, placement: Placement, timetable: Timetable ) -> float:
+        
+        session = self._get_session(placement)
+
+        cost = 0.0
+
+        # 1. Teacher preference violation
+        teacher = self.teachers[placement.teacher_id]
+
+        if (
+            teacher.preferred_availability
+            and not teacher.prefers_time(
+                placement.day,
+                placement.start_time_hours,
+                placement.end_time_hours
+            )
+        ):
+            cost += self.weights.teacher_preference_violation
+
+        # 2. Late session
+        late_hours = max(0, placement.end_time_hours - self.LATE_START)
+
+        cost += late_hours * self.weights.late_session
+
+        # 3. Additional working day for teacher
+        existing_teacher_placements = self._teacher_placements(
+            timetable,
+            placement.teacher_id
+        )
+
+        teacher_already_works_this_day = False
+        
+        for existing in existing_teacher_placements:
+            if existing.day == placement.day:
+                teacher_already_works_this_day = True
+                break
+        
+        if not teacher_already_works_this_day:
+            cost += self.weights.additional_teacher_day
+
+        # 4. Additional working day for student groups
+        for group_id in session.student_group_ids:
+
+            existing_group_placements = self._student_group_placements(
+                timetable,
+                group_id
+            )
+
+            group_already_works_this_day = False
+
+            for existing in existing_group_placements:
+                if existing.day == placement.day:
+                    group_already_works_this_day = True
+                    break
+
+            if not group_already_works_this_day:
+                cost += self.weights.additional_student_day
+
+        # 5. Group practical sessions of the same course
+        if session.session_type == SessionType.PRACTICAL:
+
+            for existing in timetable.placements.values():
+
+                existing_session = self._get_session(existing)
+
+                if (
+                    existing_session.course_id == session.course_id
+                    and existing_session.session_type == SessionType.PRACTICAL
+                ):
+                    distance = self._day_distance(
+                        placement.day,
+                        existing.day
+                    )
+
+                    cost += (
+                        distance
+                        * self.weights.practical_day_distance
+                    )
+
+        # 6. Prefer the same room for a teacher's sessions
+        for existing in existing_teacher_placements:
+
+            if (
+                existing.day == placement.day
+                and existing.room_id != placement.room_id
+            ):
+                cost += self.weights.teacher_room_change
+
+        # 7. Daily load balancing
+        current_daily_load = 0
+        
+        for existing in timetable.placements.values():
+            if existing.day ==placement.day:
+                current_daily_load += 1
+
+        # Incremental squared-load penalty.
+        cost += (
+            (current_daily_load + 1) ** 2
+            - current_daily_load ** 2
+        ) * self.weights.daily_imbalance
+
+        return max(0.0, cost)
+
+    
+    def calculate_total_cost(self, timetable: Timetable ) -> float:
+       
+        cost = 0.0
+        partial_timetable = Timetable()
+
+        placements = sorted(
+            timetable.placements.values(),
+            key=lambda placement: placement.session_id
+        )
+
+        for placement in placements:
+
+            cost += self.calculate_transition_cost(
+                placement,
+                partial_timetable
+            )
+
+            partial_timetable.add_placement(placement)
+
+        return cost
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\problem\domains.py
+========================================
+
+from models.enums import Day
+from models.session import Session
+from models.teacher import Teacher
+from models.room import Room
+from models.timetable import Timetable, Placement
+
+from problem.constraints import ConstraintChecker
+
+
+class DomainGenerator:
+    
+    UNIVERSITY_START_hours = 8
+    UNIVERSITY_START_minutes = 30
+    UNIVERSITY_END_hours = 17
+    UNIVERSITY_END_minutes = 30
+    SLOT_DURATION = 1
+
+    def __init__(
+        self,
+        sessions: dict[int, Session],
+        teachers: dict[int, Teacher],
+        rooms: dict[int, Room],
+        constraint_checker: ConstraintChecker
+    ):
+        self.sessions = sessions
+        self.teachers = teachers
+        self.rooms = rooms
+        self.constraint_checker = constraint_checker
+
+    
+    def get_start_times(self, duration: int) -> list[int]:
+    
+        if duration not in (2, 3):
+            raise ValueError("Session duration must be 2 or 3 hours.")
+
+        latest_start = self.UNIVERSITY_END_hours - duration
+
+        return list(
+            range(
+                self.UNIVERSITY_START_hours,
+                latest_start + 1,
+                self.SLOT_DURATION
+            )
+        )
+
+    
+    def generate_domain(self, session_id: int, timetable: Timetable | None = None ) -> list[Placement]:
+        
+        session = self.sessions.get(session_id)
+
+        if session is None:
+            raise ValueError(f"Unknown session ID: {session_id}")
+
+        if timetable is None:
+            timetable = Timetable()
+
+        domain = []
+
+        start_times = self.get_start_times(session.duration)
+
+        eligible_teachers = []
+        for teacher_id in session.eligible_teacher_ids:
+            teacher = self.teachers.get(teacher_id)
+            if teacher is not None:
+                eligible_teachers.append(teacher)
+
+        suitable_rooms = []
+        for room in self.rooms.values():
+            if room.room_type == session.required_room_type:
+                suitable_rooms.append(room)
+
+        for day in Day:
+
+            for start_time in start_times:
+
+                end_time = start_time + session.duration
+
+                for teacher in eligible_teachers:
+
+                    for room in suitable_rooms:
+
+                        candidate = Placement(
+                           session_id=session.id,
+                           day=day,
+                           start_time_hours=start_time,
+                           start_time_minute=self.UNIVERSITY_START_minutes,
+                           end_time_hours=end_time,
+                           end_time_minute=self.UNIVERSITY_END_minutes,
+                           room_id=room.id,
+                           teacher_id=teacher.id
+                        )
+                        
+                        if self.constraint_checker.is_valid(candidate, timetable):
+                            domain.append(candidate)
+
+        return domain
+
+    def generate_all_domains(self, session_ids: set[int], timetable: Timetable | None = None ) -> dict[int, list[Placement]]:
+        
+        if timetable is None:
+            timetable = Timetable()
+
+        domains = {}
+
+        for session_id in session_ids:
+            domains[session_id] = self.generate_domain(session_id, timetable)
+        
+        return domains
+
+    def has_empty_domain(self, session_ids: set[int], timetable: Timetable ) -> bool:
+        
+        for session_id in session_ids:
+
+            domain = self.generate_domain(session_id, timetable)
+
+            if not domain:
+                return True
+
+        return False
+========================================
+FILE: C:\Users\ASUS\Desktop\smart_university_schedual\smart_universuty_schedual\problem\state.py
+========================================
+
+from dataclasses import dataclass, field
+
+from models.timetable import Timetable, Placement
+
+
+@dataclass
+class SearchState:
+
+    timetable: Timetable
+
+    remaining_session_ids: set[int] = field(default_factory=set)
+
+    path_cost: float = 0.0
+
+    @classmethod
+    def initial_state(cls, session_ids: set[int]) -> "SearchState":
+        
+        return cls(
+            timetable=Timetable(),
+            remaining_session_ids=set(session_ids),
+            path_cost=0.0
+        )
+
+    @property
+    def scheduled_count(self) -> int:
+        return len(self.timetable)
+
+    @property
+    def is_goal(self) -> bool:
+        
+        return len(self.remaining_session_ids) == 0
+
+    def contains_session(self, session_id: int) -> bool:
+        
+        return self.timetable.is_scheduled(session_id)
+
+    def apply_placement(self, placement: Placement, transition_cost: float = 0.0 ) -> "SearchState":
+        
+        if placement.session_id not in self.remaining_session_ids:
+            raise ValueError(
+                f"Session {placement.session_id} is not remaining."
+            )
+
+        if transition_cost < 0:
+            raise ValueError("Transition cost cannot be negative.")
+
+        new_timetable = self.timetable.copy()
+        new_timetable.add_placement(placement)
+
+        new_remaining = self.remaining_session_ids.copy()
+        new_remaining.remove(placement.session_id)
+
+        return SearchState(
+            timetable=new_timetable,
+            remaining_session_ids=new_remaining,
+            path_cost=self.path_cost + transition_cost
+        )
+
+    def signature(self) -> tuple:
+        
+        assignments = []
+        for placement in self.timetable.placements.values():
+            assignments.append( (
+                placement.session_id,
+                placement.day.value,
+                placement.start_time_hours,
+                placement.end_time_hours,
+                placement.room_id,
+                placement.teacher_id
+            ) )
+        
+        return tuple(sorted(assignments))
+
+    def __str__(self) -> str:
+        return (
+            f"SearchState("
+            f"scheduled={self.scheduled_count}, "
+            f"remaining={len(self.remaining_session_ids)}, "
+            f"cost={self.path_cost})"
+        )

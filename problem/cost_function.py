@@ -32,7 +32,7 @@ class CostFunction:
     teachers: dict[int, Teacher]
     weights: CostWeights = field(default_factory=CostWeights)
 
-    LATE_START = 15 * 60 + 30
+    LATE_START = 15
 
     DAYS_ORDER = {
         Day.SUNDAY: 0,
@@ -86,18 +86,16 @@ class CostFunction:
             teacher.preferred_availability
             and not teacher.prefers_time(
                 placement.day,
-                placement.start_time,
-                placement.end_time
+                placement.start_time_hours,
+                placement.end_time_hours
             )
         ):
             cost += self.weights.teacher_preference_violation
 
         # 2. Late session
-        late_minutes = max(0, placement.end_time - self.LATE_START )
+        late_hours = max(0, placement.end_time_hours - self.LATE_START)
 
-        cost += (
-            late_minutes / 60
-        ) * self.weights.late_session
+        cost += late_hours * self.weights.late_session
 
         # 3. Additional working day for teacher
         existing_teacher_placements = self._teacher_placements(

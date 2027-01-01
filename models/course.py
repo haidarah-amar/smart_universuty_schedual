@@ -20,8 +20,8 @@ class Course:
     practical_groups_count: int = 0
 
     def __post_init__(self):
-        if type(self.id) is not int:
-            raise ValueError("Course ID must be an integer.")
+        if type(self.id) is not int or self.id <= 0:
+            raise ValueError("Course ID must be a positive integer.")
 
         if not self.name:
             raise ValueError("Course name is required.")
@@ -51,6 +51,11 @@ class Course:
                 "Practical groups count must be greater than 0 "
                 "when practical sessions exist."
             )
+        if not isinstance(self.academic_year, AcademicYear):
+            raise ValueError("Invalid academic year.")
+
+        if not isinstance(self.major, Major):
+            raise ValueError("Invalid major.")
 
     @property
     def has_practical_sessions(self) -> bool:

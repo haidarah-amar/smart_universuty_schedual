@@ -10,9 +10,11 @@ from problem.constraints import ConstraintChecker
 
 class DomainGenerator:
     
-    UNIVERSITY_START = 8 * 60 + 30
-    UNIVERSITY_END = 17 * 60 + 30
-    SLOT_DURATION = 60
+    UNIVERSITY_START_hours = 8
+    UNIVERSITY_START_minutes = 30
+    UNIVERSITY_END_hours = 17
+    UNIVERSITY_END_minutes = 30
+    SLOT_DURATION = 1
 
     def __init__(
         self,
@@ -29,35 +31,22 @@ class DomainGenerator:
     
     def get_start_times(self, duration: int) -> list[int]:
     
-        if duration not in (120, 180):
-            raise ValueError("Session duration must be 120 or 180.")
+        if duration not in (2, 3):
+            raise ValueError("Session duration must be 2 or 3 hours.")
 
-        latest_start = self.UNIVERSITY_END - duration
+        latest_start = self.UNIVERSITY_END_hours - duration
 
         return list(
             range(
-                self.UNIVERSITY_START,
+                self.UNIVERSITY_START_hours,
                 latest_start + 1,
                 self.SLOT_DURATION
             )
         )
 
-    # --------------------------------------------------------
-    # Generate domain for one session
-    # --------------------------------------------------------
-
-    def generate_domain(
-        self,
-        session_id: str,
-        timetable: Timetable | None = None
-    ) -> list[Placement]:
-        """
-        Generates all valid placements for one session.
-
-        If a partial timetable is provided, candidates
-        conflicting with existing placements are excluded.
-        """
-
+    
+    def generate_domain(self, session_id: int, timetable: Timetable | None = None ) -> list[Placement]:
+        
         session = self.sessions.get(session_id)
 
         if session is None:
@@ -70,17 +59,16 @@ class DomainGenerator:
 
         start_times = self.get_start_times(session.duration)
 
-        eligible_teachers = [
-            self.teachers[teacher_id]
-            for teacher_id in session.eligible_teacher_ids
-            if teacher_id in self.teachers
-        ]
+        eligible_teachers = []
+        for teacher_id in session.eligible_teacher_ids:
+            teacher = self.teachers.get(teacher_id)
+            if teacher is not None:
+                eligible_teachers.append(teacher)
 
-        suitable_rooms = [
-            room
-            for room in self.rooms.values()
-            if room.room_type == session.required_room_type
-        ]
+        suitable_rooms = []
+        for room in self.rooms.values():
+            if room.room_type == session.required_room_type:
+                suitable_rooms.append(room)
 
         for day in Day:
 
@@ -93,69 +81,38 @@ class DomainGenerator:
                     for room in suitable_rooms:
 
                         candidate = Placement(
-                            session_id=session.id,
-                            day=day,
-                            start_time=start_time,
-                            end_time=end_time,
-                            room_id=room.id,
-                            teacher_id=teacher.id
+                           session_id=session.id,
+                           day=day,
+                           start_time_hours=start_time,
+                           start_time_minute=self.UNIVERSITY_START_minutes,
+                           end_time_hours=end_time,
+                           end_time_minute=self.UNIVERSITY_END_minutes,
+                           room_id=room.id,
+                           teacher_id=teacher.id
                         )
-
-                        if self.constraint_checker.is_valid(
-                            candidate,
-                            timetable
-                        ):
+                        
+                        if self.constraint_checker.is_valid(candidate, timetable):
                             domain.append(candidate)
 
         return domain
 
-    # --------------------------------------------------------
-    # Generate domains for all remaining sessions
-    # --------------------------------------------------------
-
-    def generate_all_domains(
-        self,
-        session_ids: set[str],
-        timetable: Timetable | None = None
-    ) -> dict[str, list[Placement]]:
-        """
-        Returns a dictionary containing the domain
-        of every requested session.
-        """
-
+    def generate_all_domains(self, session_ids: set[int], timetable: Timetable | None = None ) -> dict[int, list[Placement]]:
+        
         if timetable is None:
             timetable = Timetable()
 
         domains = {}
 
         for session_id in session_ids:
-            domains[session_id] = self.generate_domain(
-                session_id,
-                timetable
-            )
-
+            domains[session_id] = self.generate_domain(session_id, timetable)
+        
         return domains
 
-    # --------------------------------------------------------
-    # Check whether a session has an empty domain
-    # --------------------------------------------------------
-
-    def has_empty_domain(
-        self,
-        session_ids: set[str],
-        timetable: Timetable
-    ) -> bool:
-        """
-        Returns True if at least one remaining session
-        has no valid placement.
-        """
-
+    def has_empty_domain(self, session_ids: set[int], timetable: Timetable ) -> bool:
+        
         for session_id in session_ids:
 
-            domain = self.generate_domain(
-                session_id,
-                timetable
-            )
+            domain = self.generate_domain(session_id, timetable)
 
             if not domain:
                 return True

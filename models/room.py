@@ -27,6 +27,11 @@ class Room:
         if not isinstance(self.unavailable_times, list):
             raise ValueError("unavailable_times must be a list of AvailableTime objects.")
 
+        if not all(
+            isinstance(time, AvailableTime)
+            for time in self.unavailable_times
+        ):
+            raise ValueError("All unavailable times must be AvailableTime objects.")
     
     def is_available(
         self,
